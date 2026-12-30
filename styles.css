@@ -1,0 +1,177 @@
+:root {
+  --bg: #0c0e12;
+  --surface: #161a22;
+  --text: #e8eaed;
+  --muted: #8b95a5;
+  --accent: #3d9a8b;
+  --accent-light: #5ec4b6;
+  --danger: #e07a5f;
+  --good: #81b29a;
+  --warn: #f2cc8f;
+  --border: #2a3140;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 1.2rem 1.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+h1 { margin: 0; font-size: 1.8rem; letter-spacing: -0.02em; }
+.tagline { margin: 0.2rem 0 0.8rem; color: var(--muted); font-size: 0.95rem; }
+
+nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+nav button {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+nav button:hover, nav button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+main { max-width: 960px; margin: 0 auto; padding: 1.5rem; }
+
+.section { display: none; }
+.section.active { display: block; }
+
+.levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.level-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.2rem;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.level-card:hover { border-color: var(--accent); }
+.level-card h3 { margin: 0 0 0.4rem; }
+.progress {
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  margin-top: 0.8rem;
+  overflow: hidden;
+}
+.progress::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: var(--p, 0%);
+  background: var(--accent);
+}
+
+.practice-controls { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+#micBtn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 0.7rem 1.4rem;
+  border-radius: 8px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+#micBtn.recording { background: var(--danger); }
+
+.pitch-display {
+  display: flex;
+  gap: 2rem;
+  align-items: baseline;
+  margin: 1rem 0;
+  font-variant-numeric: tabular-nums;
+}
+#noteName { font-size: 3.5rem; font-weight: 600; letter-spacing: -0.03em; }
+#cents { font-size: 1.8rem; }
+#cents.good { color: var(--good); }
+#cents.warn { color: var(--warn); }
+#cents.bad { color: var(--danger); }
+#freq { color: var(--muted); }
+
+#pitchCanvas {
+  width: 100%;
+  max-width: 800px;
+  height: 200px;
+  background: #0a0c10;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: block;
+}
+
+.vowel-grid { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 1rem 0; }
+.vowel-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.8rem 1.4rem;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.vowel-btn.active, .vowel-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.mouth-container { display: flex; justify-content: center; margin: 2rem 0; }
+.mouth {
+  width: 120px;
+  height: 60px;
+  background: #3a1f1f;
+  border: 3px solid #6b3a3a;
+  position: relative;
+  transition: all 0.3s ease;
+}
+.mouth.ah { border-radius: 0 0 60px 60px / 0 0 40px 40px; height: 80px; }
+.mouth.ee { border-radius: 20px; width: 140px; height: 30px; }
+.mouth.oh { border-radius: 50%; width: 90px; height: 90px; }
+.mouth.oo { border-radius: 50%; width: 50px; height: 50px; }
+.mouth.eh { border-radius: 10px 10px 30px 30px; width: 100px; height: 50px; }
+
+.vowel-info { background: var(--surface); padding: 1.2rem; border-radius: 10px; border: 1px solid var(--border); }
+.expert { color: var(--accent-light); font-style: italic; margin-top: 0.6rem; }
+
+.lesson-card, .tip-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.2rem;
+  margin-bottom: 1rem;
+}
+.lesson-card h3 { margin-top: 0; }
+.anim-box {
+  height: 80px;
+  background: #0a0c10;
+  border-radius: 6px;
+  margin: 0.8rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.breath {
+  width: 40px;
+  height: 40px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: breathe 3s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(0.8); opacity: 0.7; }
+  50% { transform: scale(1.4); opacity: 1; }
+}
+
+footer { text-align: center; padding: 2rem; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 3rem; }
+
+.note { color: var(--muted); font-size: 0.9rem; }

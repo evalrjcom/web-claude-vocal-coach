@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vocal Coach — Beginner to Expert</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Vocal Coach</h1>
+    <p class="tagline">Pitch analysis • Technique • Pronunciation • Expert tips</p>
+    <nav>
+      <button data-section="home">Home</button>
+      <button data-section="practice">Practice</button>
+      <button data-section="lessons">Lessons</button>
+      <button data-section="pronunciation">Pronunciation</button>
+      <button data-section="tips">Expert Tips</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- HOME -->
+    <section id="home" class="section active">
+      <h2>Your Path from Beginner to Expert</h2>
+      <div class="levels">
+        <div class="level-card" data-level="beginner">
+          <h3>Beginner</h3>
+          <p>Posture, breath support, pitch matching, warm-ups</p>
+          <div class="progress" data-progress="beginner"></div>
+        </div>
+        <div class="level-card" data-level="intermediate">
+          <h3>Intermediate</h3>
+          <p>Vowel shaping, resonance, scales, registers</p>
+          <div class="progress" data-progress="intermediate"></div>
+        </div>
+        <div class="level-card" data-level="advanced">
+          <h3>Advanced</h3>
+          <p>Belting, vibrato, diction, runs & riffs</p>
+          <div class="progress" data-progress="advanced"></div>
+        </div>
+        <div class="level-card" data-level="expert">
+          <h3>Expert</h3>
+          <p>Mixed voice mastery, emotional phrasing, pro technique</p>
+          <div class="progress" data-progress="expert"></div>
+        </div>
+      </div>
+      <p class="note">All processing is local. Your voice never leaves this device.</p>
+    </section>
+
+    <!-- PRACTICE -->
+    <section id="practice" class="section">
+      <h2>Live Pitch Practice</h2>
+      <div class="practice-controls">
+        <button id="micBtn">Start Microphone</button>
+        <label>Target note:
+          <select id="targetNote">
+            <option value="261.63">C4</option>
+            <option value="293.66">D4</option>
+            <option value="329.63">E4</option>
+            <option value="349.23">F4</option>
+            <option value="392.00">G4</option>
+            <option value="440.00" selected>A4</option>
+            <option value="493.88">B4</option>
+            <option value="523.25">C5</option>
+          </select>
+        </label>
+      </div>
+      <div class="pitch-display">
+        <div id="noteName">—</div>
+        <div id="cents">—</div>
+        <div id="freq">— Hz</div>
+      </div>
+      <canvas id="pitchCanvas" width="800" height="200"></canvas>
+      <div id="score">Accuracy: —</div>
+      <div class="exercise-tips">
+        <p><strong>Tip:</strong> Hold the note steady. Green = within ±15 cents. Aim for the center.</p>
+      </div>
+    </section>
+
+    <!-- LESSONS -->
+    <section id="lessons" class="section">
+      <h2>Technique Lessons</h2>
+      <div id="lessonList"></div>
+    </section>
+
+    <!-- PRONUNCIATION -->
+    <section id="pronunciation" class="section">
+      <h2>Pronunciation & Vowel Lab</h2>
+      <p>Pure vowels create better tone. Modify slightly on high notes (ee → ih, ah → uh).</p>
+      <div class="vowel-grid">
+        <button class="vowel-btn" data-vowel="ah">AH</button>
+        <button class="vowel-btn" data-vowel="ee">EE</button>
+        <button class="vowel-btn" data-vowel="oh">OH</button>
+        <button class="vowel-btn" data-vowel="oo">OO</button>
+        <button class="vowel-btn" data-vowel="eh">EH</button>
+      </div>
+      <div class="mouth-container">
+        <div id="mouth" class="mouth ah"></div>
+      </div>
+      <div id="vowelInfo" class="vowel-info">
+        <h3>AH</h3>
+        <p>Jaw dropped ~2 finger widths. Tongue relaxed and low. Bright, open sound.</p>
+        <p class="expert">Expert tip (Whitney Houston style): Keep the vocal tract consistent. Open vowels more as pitch rises so the note stays free.</p>
+      </div>
+    </section>
+
+    <!-- TIPS -->
+    <section id="tips" class="section">
+      <h2>Vocal Tips from Expert Singers & Coaches</h2>
+      <div id="tipsList"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Vocal Coach • Local pitch analysis • Progress saved in your browser</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
