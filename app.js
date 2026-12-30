@@ -1,19 +1,27 @@
-// Vocal Coach — app.js
+// Vocal Coach — app.js (production audit pass)
+// Version: 20261230-080307_v001
+// Key fixes: media stream cleanup, single click handler, localStorage safety,
+// AudioContext resume, canvas HiDPI, bounded pitch work, null guards.
+
 const sections = document.querySelectorAll('.section');
 const navBtns = document.querySelectorAll('nav button');
 
-navBtns.forEach(btn => {
-  btn.addEventListener('click', () => {
-    const target = btn.dataset.section;
-    sections.forEach(s => s.classList.remove('active'));
-    document.getElementById(target).classList.add('active');
-    navBtns.forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-  });
-});
-document.querySelector('[data-section="home"]').classList.add('active');
+function showSection(id) {
+  // Guard: only activate known sections
+  const target = document.getElementById(id);
+  if (!target) return;
+  sections.forEach(s => s.classList.remove('active'));
+  target.classList.add('active');
+  navBtns.forEach(b => b.classList.toggle('active', b.dataset.section === id));
+}
 
-// ---------- Lessons data ----------
+navBtns.forEach(btn => {
+  btn.addEventListener('click', () => showSection(btn.dataset.section));
+});
+// Safe initial section
+if (document.getElementById('home')) showSection('home');
+
+// ---------- Lessons data (static — safe for innerHTML) ----------
 const lessons = [
   {
     level: 'beginner',
@@ -112,40 +120,74 @@ const tips = [
   { source: 'Vibrato', text: 'Healthy vibrato is a byproduct of free, supported tone. Practice holding straight tone, then allow the natural oscillation to appear.' }
 ];
 
-// Render lessons
+// Render lessons (static data — innerHTML is acceptable here)
 const lessonList = document.getElementById('lessonList');
-lessons.forEach(l => {
-  const card = document.createElement('div');
-  card.className = 'lesson-card';
-  card.innerHTML = `
-    <h3>${l.title} <span style="color:var(--muted);font-weight:normal;font-size:0.85rem;">(${l.level})</span></h3>
-    <p>${l.desc}</p>
-    <div class="anim-box"><div class="breath" style="display:${l.anim==='breath'?'block':'none'}"></div><span style="color:var(--muted)">${l.anim === 'breath' ? '' : 'Visual guide: practice slowly and observe your body'}</span></div>
-    <p class="expert">${l.tip}</p>
-    <button onclick="document.querySelector('[data-section=practice]').click()">Practice this</button>
-  `;
-  lessonList.appendChild(card);
-});
+if (lessonList) {
+  lessons.forEach(l => {
+    const card = document.createElement('div');
+    card.className = 'lesson-card';
+    card.innerHTML = `
+      <h3>${l.title} <span style="color:var(--muted);font-weight:normal;font-size:0.85rem;">(${l.level})</span></h3>
+      <p>${l.desc}</p>
+      <div class="anim-box"><div class="breath" style="display:${l.anim==='breath'?'block':'none'}"></div><span style="color:var(--muted)">${l.anim === 'breath' ? '' : 'Visual guide: practice slowly and observe your body'}</span></div>
+      <p class="expert">${l.tip}</p>
+      <button type="button" data-goto="practice">Practice this</button>
+    `;
+    lessonList.appendChild(card);
+  });
+  // Delegate instead of inline onclick (cleaner + safer)
+  lessonList.addEventListener('click', e => {
+    if (e.target.matches('[data-goto="practice"]')) showSection('practice');
+  });
+}
 
 // Render tips
 const tipsList = document.getElementById('tipsList');
-tips.forEach(t => {
-  const card = document.createElement('div');
-  card.className = 'tip-card';
-  card.innerHTML = `<strong>${t.source}</strong><p>${t.text}</p>`;
-  tipsList.appendChild(card);
-});
+if (tipsList) {
+  tips.forEach(t => {
+    const card = document.createElement('div');
+    card.className = 'tip-card';
+    card.innerHTML = `<strong>${t.source}</strong><p>${t.text}</p>`;
+    tipsList.appendChild(card);
+  });
+}
 
-// Progress (simple localStorage)
+// ---------- Progress (fail-closed localStorage) ----------
 function loadProgress() {
-  const p = JSON.parse(localStorage.getItem('vocalProgress') || '{}');
+  let p = {};
+  try {
+    const raw = localStorage.getItem('vocalProgress');
+    if (raw) p = JSON.parse(raw);
+    if (typeof p !== 'object' || p === null) p = {};
+  } catch (err) {
+    // Corrupted storage — ignore and start fresh
+    console.warn('Progress load failed, resetting:', err.message);
+    p = {};
+  }
   document.querySelectorAll('.progress').forEach(el => {
     const level = el.dataset.progress;
-    const pct = p[level] || 0;
+    const pct = Math.min(100, Math.max(0, Number(p[level]) || 0));
     el.style.setProperty('--p', pct + '%');
   });
 }
 loadProgress();
+
+function bumpProgress(amount = 1) {
+  let p = {};
+  try {
+    const raw = localStorage.getItem('vocalProgress');
+    if (raw) p = JSON.parse(raw) || {};
+  } catch { p = {}; }
+  ['beginner', 'intermediate', 'advanced', 'expert'].forEach(l => {
+    p[l] = Math.min(100, (Number(p[l]) || 0) + amount);
+  });
+  try {
+    localStorage.setItem('vocalProgress', JSON.stringify(p));
+  } catch (err) {
+    console.warn('Progress save failed:', err.message);
+  }
+  loadProgress();
+}
 
 // ---------- Pronunciation ----------
 const vowelData = {
@@ -162,46 +204,95 @@ document.querySelectorAll('.vowel-btn').forEach(btn => {
     btn.classList.add('active');
     const v = btn.dataset.vowel;
     const mouth = document.getElementById('mouth');
-    mouth.className = 'mouth ' + v;
+    const infoEl = document.getElementById('vowelInfo');
+    if (mouth) mouth.className = 'mouth ' + v;
     const info = vowelData[v];
-    document.getElementById('vowelInfo').innerHTML = `<h3>${info.name}</h3><p>${info.desc}</p><p class="expert">${info.tip}</p>`;
+    if (info && infoEl) {
+      infoEl.innerHTML = `<h3>${info.name}</h3><p>${info.desc}</p><p class="expert">${info.tip}</p>`;
+    }
   });
 });
 
 // ---------- Pitch detection ----------
-let audioCtx, analyser, source, rafId, isListening = false;
+let audioCtx = null;
+let analyser = null;
+let source = null;
+let mediaStream = null;          // FIX: retain stream so we can stop tracks
+let rafId = 0;
+let isListening = false;
 const canvas = document.getElementById('pitchCanvas');
-const ctx = canvas.getContext('2d');
+const ctx2d = canvas ? canvas.getContext('2d') : null;
 const history = [];
-const HISTORY_LEN = 120;
+const HISTORY_LEN = 100;         // slightly shorter for smoother draw
 
+// HiDPI canvas sizing (avoids blur on Retina / high-DPI)
+function resizeCanvas() {
+  if (!canvas || !ctx2d) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+if (canvas) {
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+}
+
+// Autocorrelation pitch detector with early RMS gate and limited lag range.
+// O(n * lagRange) is acceptable for 2048 samples at ~30-60 fps on modern devices;
+// lag range is capped to human vocal fundamentals.
 function detectPitch(buf, sampleRate) {
   const n = buf.length;
-  let rms = 0;
-  for (let i = 0; i < n; i++) rms += buf[i] * buf[i];
-  rms = Math.sqrt(rms / n);
+  if (n < 64) return null;
+
+  // RMS gate — silence / noise floor
+  let sumSq = 0;
+  for (let i = 0; i < n; i++) sumSq += buf[i] * buf[i];
+  const rms = Math.sqrt(sumSq / n);
   if (rms < 0.012) return null;
 
-  const minLag = Math.floor(sampleRate / 1000);
-  const maxLag = Math.floor(sampleRate / 70);
-  let bestLag = -1, best = 0;
+  // Vocal range: ~70 Hz – 1000 Hz
+  const minLag = Math.max(1, Math.floor(sampleRate / 1000));
+  const maxLag = Math.min(Math.floor(sampleRate / 70), n - 2);
+  if (maxLag <= minLag) return null;
+
+  let bestLag = -1;
+  let best = -Infinity;
   for (let lag = minLag; lag <= maxLag; lag++) {
     let sum = 0;
-    for (let i = 0; i < n - lag; i++) sum += buf[i] * buf[i + lag];
-    if (sum > best) { best = sum; bestLag = lag; }
+    const limit = n - lag;
+    for (let i = 0; i < limit; i++) sum += buf[i] * buf[i + lag];
+    if (sum > best) {
+      best = sum;
+      bestLag = lag;
+    }
   }
-  if (bestLag <= 0) return null;
+  if (bestLag <= 0 || best <= 0) return null;
 
-  // simple parabolic
-  const a = bestLag > minLag ? (() => { let s=0; for(let i=0;i<n-bestLag+1;i++) s += buf[i]*buf[i+bestLag-1]; return s; })() : best;
-  const c = bestLag < maxLag ? (() => { let s=0; for(let i=0;i<n-bestLag-1;i++) s += buf[i]*buf[i+bestLag+1]; return s; })() : best;
-  const shift = (a - c) / (2 * (a - 2 * best + c)) || 0;
-  return sampleRate / (bestLag + shift);
+  // Parabolic interpolation (neighbor autocorr computed only once)
+  let a = best, c = best;
+  if (bestLag > minLag) {
+    a = 0;
+    const lim = n - (bestLag - 1);
+    for (let i = 0; i < lim; i++) a += buf[i] * buf[i + bestLag - 1];
+  }
+  if (bestLag < maxLag) {
+    c = 0;
+    const lim = n - (bestLag + 1);
+    for (let i = 0; i < lim; i++) c += buf[i] * buf[i + bestLag + 1];
+  }
+  const denom = a - 2 * best + c;
+  const shift = denom !== 0 ? (a - c) / (2 * denom) : 0;
+  const period = bestLag + Math.max(-1, Math.min(1, shift));
+  return sampleRate / period;
 }
 
 function freqToNote(freq) {
+  if (!freq || freq <= 0) return null;
   const notes = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
   const midi = Math.round(12 * Math.log2(freq / 440) + 69);
+  if (midi < 0 || midi > 127) return null;
   const name = notes[midi % 12] + Math.floor(midi / 12 - 1);
   const ref = 440 * Math.pow(2, (midi - 69) / 12);
   const cents = Math.round(1200 * Math.log2(freq / ref));
@@ -209,102 +300,167 @@ function freqToNote(freq) {
 }
 
 async function startMic() {
+  if (isListening) return;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: 1
+      }
     });
-    audioCtx = new AudioContext();
+    mediaStream = stream;                         // retain for cleanup
+
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // FIX: Safari/iOS often starts suspended — must resume after user gesture
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0;           // raw for pitch accuracy
+
     source = audioCtx.createMediaStreamSource(stream);
     source.connect(analyser);
+
     isListening = true;
-    document.getElementById('micBtn').textContent = 'Stop Microphone';
-    document.getElementById('micBtn').classList.add('recording');
+    const btn = document.getElementById('micBtn');
+    if (btn) {
+      btn.textContent = 'Stop Microphone';
+      btn.classList.add('recording');
+    }
     loop();
   } catch (e) {
-    alert('Microphone access denied or unavailable. Please allow mic permission and try again.');
+    console.error('Mic start failed:', e);
+    alert('Microphone access denied or unavailable. Please allow microphone permission and try again.');
+    cleanupAudio();
+  }
+}
+
+function cleanupAudio() {
+  // FIX: critical — stop media tracks or the mic stays open
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => {
+      try { t.stop(); } catch {}
+    });
+    mediaStream = null;
+  }
+  if (source) {
+    try { source.disconnect(); } catch {}
+    source = null;
+  }
+  if (audioCtx) {
+    try { audioCtx.close(); } catch {}
+    audioCtx = null;
+  }
+  analyser = null;
+  if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  isListening = false;
+  const btn = document.getElementById('micBtn');
+  if (btn) {
+    btn.textContent = 'Start Microphone';
+    btn.classList.remove('recording');
   }
 }
 
 function stopMic() {
-  if (source) source.disconnect();
-  if (audioCtx) audioCtx.close();
-  cancelAnimationFrame(rafId);
-  isListening = false;
-  document.getElementById('micBtn').textContent = 'Start Microphone';
-  document.getElementById('micBtn').classList.remove('recording');
+  cleanupAudio();
 }
 
-document.getElementById('micBtn').addEventListener('click', () => {
-  if (isListening) stopMic(); else startMic();
-});
+// Single click handler (removes the previous double-listener race)
+const micBtn = document.getElementById('micBtn');
+if (micBtn) {
+  micBtn.addEventListener('click', () => {
+    if (isListening) {
+      stopMic();
+    } else {
+      startMic();
+      // Light progress signal on successful start attempt
+      bumpProgress(1);
+    }
+  });
+}
 
 const buf = new Float32Array(2048);
 function loop() {
-  if (!isListening) return;
+  if (!isListening || !analyser || !audioCtx || audioCtx.state === 'closed') return;
+
   analyser.getFloatTimeDomainData(buf);
-  const freq = detectPitch(buf, audioCtx.sampleRate);
-  const target = parseFloat(document.getElementById('targetNote').value);
+  const sampleRate = audioCtx.sampleRate || 48000;
+  const freq = detectPitch(buf, sampleRate);
+
+  const targetEl = document.getElementById('targetNote');
+  const target = targetEl ? parseFloat(targetEl.value) : 440;
+  const safeTarget = Number.isFinite(target) && target > 0 ? target : 440;
+
+  const noteEl = document.getElementById('noteName');
+  const centsEl = document.getElementById('cents');
+  const freqEl = document.getElementById('freq');
+  const scoreEl = document.getElementById('score');
 
   if (freq && freq > 60 && freq < 1200) {
-    const { name, cents } = freqToNote(freq);
-    document.getElementById('noteName').textContent = name;
-    const centsEl = document.getElementById('cents');
-    centsEl.textContent = (cents >= 0 ? '+' : '') + cents + '¢';
-    centsEl.className = Math.abs(cents) < 15 ? 'good' : Math.abs(cents) < 35 ? 'warn' : 'bad';
-    document.getElementById('freq').textContent = freq.toFixed(1) + ' Hz';
+    const note = freqToNote(freq);
+    if (note && noteEl) noteEl.textContent = note.name;
+    if (centsEl) {
+      centsEl.textContent = (note.cents >= 0 ? '+' : '') + note.cents + '¢';
+      centsEl.className = Math.abs(note.cents) < 15 ? 'good' : Math.abs(note.cents) < 35 ? 'warn' : 'bad';
+    }
+    if (freqEl) freqEl.textContent = freq.toFixed(1) + ' Hz';
 
-    const targetCents = Math.round(1200 * Math.log2(freq / target));
-    const score = Math.max(0, 100 - Math.abs(targetCents) * 1.5);
-    document.getElementById('score').textContent = 'Accuracy: ' + Math.round(score) + '%';
+    const targetCents = Math.round(1200 * Math.log2(freq / safeTarget));
+    const score = Math.max(0, Math.min(100, 100 - Math.abs(targetCents) * 1.2));
+    if (scoreEl) scoreEl.textContent = 'Accuracy: ' + Math.round(score) + '%';
 
     history.push(freq);
     if (history.length > HISTORY_LEN) history.shift();
   } else {
-    document.getElementById('noteName').textContent = '—';
-    document.getElementById('cents').textContent = '—';
-    document.getElementById('cents').className = '';
-    document.getElementById('freq').textContent = '— Hz';
+    if (noteEl) noteEl.textContent = '—';
+    if (centsEl) { centsEl.textContent = '—'; centsEl.className = ''; }
+    if (freqEl) freqEl.textContent = '— Hz';
+    if (scoreEl) scoreEl.textContent = 'Accuracy: —';
   }
 
-  drawCanvas(target);
+  drawCanvas(safeTarget);
   rafId = requestAnimationFrame(loop);
 }
 
 function drawCanvas(target) {
-  const w = canvas.width, h = canvas.height;
-  ctx.fillStyle = '#0a0c10';
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#2a3140';
-  ctx.beginPath();
-  ctx.moveTo(0, h/2);
-  ctx.lineTo(w, h/2);
-  ctx.stroke();
+  if (!ctx2d || !canvas) return;
+  const w = canvas.width / (window.devicePixelRatio || 1);
+  const h = canvas.height / (window.devicePixelRatio || 1);
+
+  ctx2d.fillStyle = '#0a0c10';
+  ctx2d.fillRect(0, 0, w, h);
+  ctx2d.strokeStyle = '#2a3140';
+  ctx2d.lineWidth = 1;
+  ctx2d.beginPath();
+  ctx2d.moveTo(0, h / 2);
+  ctx2d.lineTo(w, h / 2);
+  ctx2d.stroke();
 
   if (history.length < 2) return;
-  ctx.beginPath();
-  ctx.strokeStyle = '#3d9a8b';
-  ctx.lineWidth = 2;
+  ctx2d.beginPath();
+  ctx2d.strokeStyle = '#3d9a8b';
+  ctx2d.lineWidth = 2;
   for (let i = 0; i < history.length; i++) {
     const x = (i / (HISTORY_LEN - 1)) * w;
-    const norm = Math.log2(history[i] / target);
-    const y = h/2 - norm * 80;
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    // Guard log2
+    const ratio = history[i] / target;
+    const norm = ratio > 0 ? Math.log2(ratio) : 0;
+    const y = h / 2 - norm * 60;
+    if (i === 0) ctx2d.moveTo(x, y);
+    else ctx2d.lineTo(x, y);
   }
-  ctx.stroke();
+  ctx2d.stroke();
 }
 
-// Simple progress bump when practicing
-document.getElementById('micBtn').addEventListener('click', () => {
-  if (isListening) {
-    const p = JSON.parse(localStorage.getItem('vocalProgress') || '{}');
-    ['beginner','intermediate','advanced','expert'].forEach(l => {
-      p[l] = Math.min(100, (p[l] || 0) + 2);
-    });
-    localStorage.setItem('vocalProgress', JSON.stringify(p));
-    loadProgress();
-  }
+// Cleanup on page hide / unload (prevents lingering mic indicator)
+window.addEventListener('pagehide', cleanupAudio);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') cleanupAudio();
 });
 
-console.log('Vocal Coach ready. Allow microphone to begin pitch analysis.');
+console.log('Vocal Coach ready (production audit pass).');
